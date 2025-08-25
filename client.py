@@ -1,32 +1,36 @@
 import socket
+import threading
+
+def receive_messages(sock):
+    """Listen to messages from server."""
+    while True:
+        try:
+            message = sock.recv(1024).decode()
+            if message:
+                print("\n" + message + "\nYou: ", end="")
+        except:
+            break
 
 def start_client():
-    # Server configuration
-    HOST = '127.0.0.1'  # Server IP
-    PORT = 5000         # Server Port
+    HOST = '127.0.0.1'
+    PORT = 5000
 
-    # Create TCP socket
     client_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    client_socket.connect((HOST, PORT))
+    print(f"Connected to server {HOST}:{PORT}")
 
-    try:
-        client_socket.connect((HOST, PORT))
-        print(f"Connected to server {HOST}:{PORT}")
-    except ConnectionRefusedError:
-        print("Could not connect to server. Make sure server.py is running.")
-        return
+    # Start thread to receive messages
+    threading.Thread(target=receive_messages, args=(client_socket,), daemon=True).start()
 
     # Main loop to send messages
-    try:
-        while True:
-            message = input("You: ")        # Waits for Enter
-            if message.lower() == "/quit":  # Optional exit command
-                print("Disconnecting from server...")
-                break
-            client_socket.sendall(message.encode())  # Send entire line
-    except KeyboardInterrupt:
-        print("\nExiting client.")
-    finally:
-        client_socket.close()
+    while True:
+        message = input("You: ")
+        if message.lower() == "/quit":
+            print("Disconnecting...")
+            break
+        client_socket.send(message.encode())
+
+    client_socket.close()
 
 if __name__ == "__main__":
     start_client()

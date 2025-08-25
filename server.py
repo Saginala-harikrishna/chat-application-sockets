@@ -1,34 +1,46 @@
 import socket
+import threading
+
+# Store connected clients
+clients = []
+
+def handle_client(conn, addr):
+    """Handle messages from a single client."""
+    print(f"New connection from {addr}")
+    while True:
+        try:
+            message = conn.recv(1024)
+            if not message:
+                break  # client disconnected
+            broadcast(message, conn)
+        except ConnectionResetError:
+            break
+
+    print(f"Connection closed: {addr}")
+    clients.remove(conn)
+    conn.close()
+
+def broadcast(message, sender_conn):
+    """Send message to all clients except the sender."""
+    for client in clients:
+        if client != sender_conn:
+            try:
+                client.send(message)
+            except:
+                clients.remove(client)
 
 def start_server():
-    # Define server address and port
-    HOST = '127.0.0.1'   # Localhost
-    PORT = 5000          # Port number
-
-    # Create TCP socket (SOCK_STREAM means TCP)
+    HOST = '127.0.0.1'
+    PORT = 5000
     server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-
-    # Bind the socket to address and port
     server_socket.bind((HOST, PORT))
+    server_socket.listen()
+    print(f"Server started on {HOST}:{PORT}, waiting for connections...")
 
-    # Start listening for incoming connections (1 means queue size)
-    server_socket.listen(1)
-    print(f"Server started on {HOST}:{PORT}, waiting for a connection...")
-
-    # Accept a single connection
-    conn, addr = server_socket.accept()
-    print(f"Connected by {addr}")
-
-    # Receive messages from the client
     while True:
-        data = conn.recv(1024)   # buffer size 1024 bytes
-        if not data:
-            break  # Client closed connection
-        print("Client:", data.decode())
-
-    # Close the connection
-    conn.close()
-    server_socket.close()
+        conn, addr = server_socket.accept()
+        clients.append(conn)
+        threading.Thread(target=handle_client, args=(conn, addr), daemon=True).start()
 
 if __name__ == "__main__":
     start_server()
