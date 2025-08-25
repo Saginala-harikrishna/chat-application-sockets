@@ -1,33 +1,33 @@
 import socket
 import threading
 
-# Store connected clients
+# Store connected clients as (conn, username) tuples
 clients = []
 
-def handle_client(conn, addr):
+def handle_client(conn, addr, username):
     """Handle messages from a single client."""
-    print(f"New connection from {addr}")
+    print(f"{username} connected from {addr}")
     while True:
         try:
-            message = conn.recv(1024)
+            message = conn.recv(1024).decode()
             if not message:
-                break  # client disconnected
-            broadcast(message, conn)
+                break
+            broadcast(f"{username}: {message}", conn)
         except ConnectionResetError:
             break
 
-    print(f"Connection closed: {addr}")
-    clients.remove(conn)
+    print(f"{username} disconnected.")
+    clients.remove((conn, username))
     conn.close()
 
 def broadcast(message, sender_conn):
     """Send message to all clients except the sender."""
-    for client in clients:
+    for client, _ in clients:
         if client != sender_conn:
             try:
-                client.send(message)
+                client.send(message.encode())
             except:
-                clients.remove(client)
+                clients.remove((client, _))
 
 def start_server():
     HOST = '127.0.0.1'
@@ -39,8 +39,11 @@ def start_server():
 
     while True:
         conn, addr = server_socket.accept()
-        clients.append(conn)
-        threading.Thread(target=handle_client, args=(conn, addr), daemon=True).start()
+        # First message from client is the username
+        conn.send("Enter your username: ".encode())
+        username = conn.recv(1024).decode().strip()
+        clients.append((conn, username))
+        threading.Thread(target=handle_client, args=(conn, addr, username), daemon=True).start()
 
 if __name__ == "__main__":
     start_server()

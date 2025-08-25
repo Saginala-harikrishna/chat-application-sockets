@@ -17,7 +17,13 @@ def start_client():
 
     client_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     client_socket.connect((HOST, PORT))
-    print(f"Connected to server {HOST}:{PORT}")
+
+    # Receive prompt for username from server
+    prompt = client_socket.recv(1024).decode()
+    username = input(prompt)
+    client_socket.send(username.encode())
+
+    print(f"Connected to server as {username}!")
 
     # Start thread to receive messages
     threading.Thread(target=receive_messages, args=(client_socket,), daemon=True).start()
