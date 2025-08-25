@@ -1,42 +1,54 @@
 import socket
 import threading
 
-def receive_messages(sock):
-    """Listen to messages from server."""
+UDP_PORT = 5001
+
+def receive_tcp(sock):
     while True:
         try:
-            message = sock.recv(1024).decode()
-            if message:
-                print("\n" + message + "\nYou: ", end="")
+            msg = sock.recv(1024).decode()
+            if msg:
+                # Highlight server announcements
+                if msg.startswith("SERVER ANNOUNCEMENT:"):
+                    print("\n***** " + msg + " *****\nYou: ", end="")
+                else:
+                    print("\n" + msg + "\nYou: ", end="")
         except:
             break
+
+def receive_udp():
+    """Listen to UDP broadcasts."""
+    udp_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    udp_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # Allow multiple clients
+    udp_sock.bind(('', UDP_PORT))
+    while True:
+        data, _ = udp_sock.recvfrom(1024)
+        print("\n***** " + data.decode() + " *****\nYou: ", end="")
 
 def start_client():
     HOST = '127.0.0.1'
     PORT = 5000
 
-    client_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    client_socket.connect((HOST, PORT))
+    tcp_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    tcp_sock.connect((HOST, PORT))
 
-    # Receive prompt for username from server
-    prompt = client_socket.recv(1024).decode()
-    username = input(prompt)
-    client_socket.send(username.encode())
+    username = input(tcp_sock.recv(1024).decode())
+    tcp_sock.send(username.encode())
+    print(f"Connected as {username}!")
 
-    print(f"Connected to server as {username}!")
+    threading.Thread(target=receive_tcp, args=(tcp_sock,), daemon=True).start()
+    threading.Thread(target=receive_udp, daemon=True).start()
 
-    # Start thread to receive messages
-    threading.Thread(target=receive_messages, args=(client_socket,), daemon=True).start()
-
-    # Main loop to send messages
     while True:
-        message = input("You: ")
-        if message.lower() == "/quit":
+        msg = input("You: ")
+        if msg.lower() == "/quit":
             print("Disconnecting...")
+            tcp_sock.close()
             break
-        client_socket.send(message.encode())
-
-    client_socket.close()
+        elif msg.lower() == "/help":
+            print("Available commands:\n/quit - exit chat\n/help - show this message")
+            continue
+        tcp_sock.send(msg.encode())
 
 if __name__ == "__main__":
     start_client()
